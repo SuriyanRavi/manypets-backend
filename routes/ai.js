@@ -3,21 +3,67 @@ const router = express.Router();
 
 // Mock endpoints for AI features in the mobile app
 
-// Chat with AI Pet Assistant
-router.post('/chat', (req, res) => {
-  const { message } = req.body;
-  
-  if (!message) {
-     return res.status(400).json({ error: 'Message is required' });
-  }
+// Chat with Rule-Based Pet Assistant
+router.post('/chat', async (req, res) => {
+  const { message, contextData } = req.body;
+  if (!message) return res.status(400).json({ error: 'Message is required' });
 
-  // Simulate AI processing delay
-  setTimeout(() => {
-    res.json({
-       reply: `I'm your ManyPets AI Assistant. Here's what I recommend based on your message about "${message}": Make sure to monitor your pet closely and contact a vet if symptoms worsen.`,
-       timestamp: new Date().toISOString()
-    });
-  }, 1000);
+  try {
+    const lower = message.toLowerCase();
+    let reply = "";
+
+    // Rule 1: Appointments
+    if (lower.includes('appointment') || lower.includes('booking')) {
+      const appts = contextData?.appointments || [];
+      if (appts.length > 0) {
+        reply = `You have ${appts.length} upcoming appointment(s). Your next one is on ${appts[0].date}.`;
+      } else {
+        reply = "I couldn't find any records for that. Please check your bookings or add details.";
+      }
+    } 
+    // Rule 2: Vaccinations
+    else if (lower.includes('vaccin')) {
+      // Collect all vaccinations from pets
+      const pets = contextData?.pets || [];
+      let allVax = [];
+      pets.forEach(p => {
+        if (p.vaccination_records && Array.isArray(p.vaccination_records)) {
+           allVax.push(...p.vaccination_records);
+        }
+      });
+      if (allVax.length > 0) {
+        reply = `I found vaccination records. You have ${allVax.length} logged vaccine(s) across your pets.`;
+      } else {
+        reply = "I couldn't find any records for that. Please check your bookings or add details.";
+      }
+    }
+    // Rule 3: Pets / Medical History
+    else if (lower.includes('my pet') || lower.includes('history') || lower.includes('dog') || lower.includes('cat')) {
+      const pets = contextData?.pets || [];
+      if (pets.length > 0) {
+        reply = `I found your pets! You have ${pets.length} pet(s): ${pets.map(p => p.pet_name).join(', ')}.`;
+      } else {
+        reply = "I couldn't find any records for that. Please check your bookings or add details.";
+      }
+    } 
+    // Rule 4: Health tips / sick
+    else if (lower.includes('sick') || lower.includes('health') || lower.includes('help')) {
+      reply = "Please ensure your pet stays hydrated and comfortable. If symptoms are severe or persist, book a consultation with a vet immediately.";
+    } 
+    // Rule 5: Default fallback
+    else {
+      reply = "I am a rule-based Pet Assistant. You can ask me about your appointments, pets, or vaccinations.";
+    }
+
+    // Simulate slight natural delay
+    setTimeout(() => {
+      res.json({ reply, timestamp: new Date().toISOString() });
+    }, 600);
+
+  } catch (err) {
+    console.error('Processing Error:', err);
+    res.status(500).json({ error: 'Failed to process chat.' });
+  }
 });
 
 // AI Symptom Checker
